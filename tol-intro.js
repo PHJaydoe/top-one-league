@@ -1,7 +1,7 @@
 /* Top One League · Season 02 cinematic entry. No dependencies or data changes. */
 (() => {
   "use strict";
-  const key = "tol-intro-season-02-v1";
+  const key = "tol-intro-season-02-3d-v2";
   const reduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   if (reduced) return;
   try {
@@ -15,8 +15,7 @@
   dialog.innerHTML = `
     <div class="tol-intro-ambient" aria-hidden="true"></div>
     <div class="tol-intro-camera" aria-hidden="true">
-      <img class="tol-intro-mountain" src="assets/mountain.webp" alt="" fetchpriority="high" draggable="false">
-      <div class="tol-intro-tierwash"></div>
+      <video class="tol-intro-mountain" muted playsinline preload="auto" disablepictureinpicture aria-hidden="true"></video>
     </div>
     <div class="tol-intro-shade" aria-hidden="true"></div>
     <div class="tol-intro-grain" aria-hidden="true"></div>
@@ -42,16 +41,23 @@
   let closed = false;
   let timer;
   let removeTimer;
+  let loadTimer;
+  let started = false;
+  const video = dialog.querySelector(".tol-intro-mountain");
   const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
   const finish = (immediate = false) => {
     if (closed) return;
     closed = true;
     clearTimeout(timer);
+    clearTimeout(loadTimer);
     try { sessionStorage.setItem(key, "1"); } catch (_) {}
     if (motion.removeEventListener) motion.removeEventListener("change", onMotion);
     else if (motion.removeListener) motion.removeListener(onMotion);
     const remove = () => {
       clearTimeout(removeTimer);
+      video.pause();
+      video.removeAttribute("src");
+      video.load();
       if (dialog.open) dialog.close();
       dialog.remove();
       document.documentElement.classList.remove("tol-intro-scrolllock");
@@ -80,13 +86,35 @@
   if (motion.addEventListener) motion.addEventListener("change", onMotion);
   else if (motion.addListener) motion.addListener(onMotion);
 
-  // Begin on the next paint; site scripts, stats and images load normally.
-  requestAnimationFrame(() => {
-    if (!closed) dialog.classList.add("tol-intro-playing");
-  });
-  timer = setTimeout(() => finish(), 4950);
-  // If a poster is missing, reveal the wordmark rather than a blank graphic.
-  dialog.querySelector(".tol-intro-mountain").addEventListener("error", () => {
+  // Native video playback uses the original 3D render, with a separately
+  // composed portrait camera. Only one video downloads per visit.
+  const portrait = window.matchMedia("(orientation: portrait)").matches;
+  video.defaultMuted = true;
+  video.muted = true;
+  video.playsInline = true;
+  const start = () => {
+    if (closed || started) return;
+    started = true;
+    clearTimeout(loadTimer);
+    requestAnimationFrame(() => { if (!closed) dialog.classList.add("tol-intro-playing"); });
+    timer = setTimeout(() => finish(), 4950);
+  };
+  const fallback = () => {
+    if (closed) return;
+    clearTimeout(loadTimer);
+    clearTimeout(timer);
+    started = true;
     dialog.classList.add("tol-intro-no-art");
-  }, { once: true });
+    video.pause();
+    // Do not block the real website if video playback is unavailable.
+    timer = setTimeout(() => finish(), 1400);
+  };
+  video.addEventListener("playing", start, { once: true });
+  video.addEventListener("ended", () => { if (started) finish(); }, { once: true });
+  video.addEventListener("error", fallback, { once: true });
+  loadTimer = setTimeout(fallback, 2500);
+  video.src = portrait ? "assets/tol-mountain-mobile.mp4" : "assets/tol-mountain-desktop.mp4";
+  video.load();
+  const playback = video.play();
+  if (playback && typeof playback.catch === "function") playback.catch(fallback);
 })();

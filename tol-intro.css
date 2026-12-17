@@ -18,35 +18,21 @@ html.tol-intro-scrolllock { overflow: hidden; }
 #tol-cinematic-intro.tol-intro-leaving::backdrop { background: transparent; }
 #tol-cinematic-intro *, #tol-cinematic-intro *::before, #tol-cinematic-intro *::after { box-sizing: border-box; }
 #tol-cinematic-intro .tol-intro-ambient {
-  position: absolute; inset: -40px; z-index: -3;
-  background: linear-gradient(90deg,#050507 1%,#160a0d99 25%,#0c090c44 50%,#14090c99 75%,#050507 99%),
-    url("assets/mountain.webp") center 37% / cover no-repeat;
-  filter: blur(24px) brightness(.54) saturate(.93);
+  position: absolute; inset: 0; z-index: -3;
+  background: radial-gradient(ellipse at 54% 34%, #260a13, #0b0a11 58%, #07070a 100%);
 }
 #tol-cinematic-intro .tol-intro-camera {
-  position: absolute; top: 0; bottom: 0; left: 50%; width: min(100%, 110vh);
-  width: min(100%, 110dvh); transform: translateX(-50%); z-index: -2;
-  overflow: hidden; opacity: 0;
-  mask-image: linear-gradient(90deg,transparent,#000 12%,#000 88%,transparent);
-  -webkit-mask-image: linear-gradient(90deg,transparent,#000 12%,#000 88%,transparent);
+  position: absolute; inset: 0; width: 100%; z-index: -2; overflow: hidden; opacity: 0;
 }
 #tol-cinematic-intro .tol-intro-mountain {
-  display: block; position: absolute; width: 100%; height: 100%;
-  max-width: none; object-fit: cover; object-position: center;
-  transform: translate3d(0,-29%,0) scale(1.6); will-change: transform;
-  filter: brightness(.88) saturate(1.13) contrast(1.06);
-  mask-image: linear-gradient(180deg,transparent 0,#000 6%,#000 93%,transparent);
-  -webkit-mask-image: linear-gradient(180deg,transparent 0,#000 6%,#000 93%,transparent);
-}
-#tol-cinematic-intro .tol-intro-tierwash {
-  position: absolute; inset: 0; mix-blend-mode: screen; opacity: .19;
-  background: radial-gradient(ellipse at 50% 52%, #bbc7db 0%, transparent 56%);
+  display: block; position: absolute; inset: 0; width: 100%; height: 100%;
+  max-width: none; max-height: none; object-fit: cover; object-position: center;
+  border: 0; border-radius: 0; background: transparent;
 }
 #tol-cinematic-intro .tol-intro-shade {
   position: absolute; inset: 0; z-index: -1;
-  background:
-    linear-gradient(180deg,rgba(5,5,8,.78),transparent 21%,transparent 68%,rgba(5,5,8,.88)),
-    radial-gradient(ellipse at center,transparent 30%,rgba(6,6,10,.28) 56%,#050509d9 100%);
+  background: linear-gradient(180deg,rgba(5,5,8,.30),transparent 20%,transparent 74%,rgba(5,5,8,.46)),
+    radial-gradient(ellipse at center,transparent 42%,rgba(6,6,10,.16) 77%,#05050972 100%);
   pointer-events: none;
 }
 #tol-cinematic-intro .tol-intro-grain {
@@ -128,8 +114,6 @@ html.tol-intro-scrolllock { overflow: hidden; }
   box-shadow: 0 -1px 18px #ff293e;
 }
 #tol-cinematic-intro.tol-intro-playing .tol-intro-camera { animation: tolIntroScene var(--tol-time) both; }
-#tol-cinematic-intro.tol-intro-playing .tol-intro-mountain { animation: tolIntroClimb var(--tol-time) both; }
-#tol-cinematic-intro.tol-intro-playing .tol-intro-tierwash { animation: tolIntroWash var(--tol-time) both; }
 #tol-cinematic-intro.tol-intro-playing .tol-intro-tiers,
 #tol-cinematic-intro.tol-intro-playing .tol-intro-kicker,
 #tol-cinematic-intro.tol-intro-playing .tol-intro-trace { animation: tolIntroChrome var(--tol-time) both; }
@@ -141,26 +125,7 @@ html.tol-intro-scrolllock { overflow: hidden; }
 #tol-cinematic-intro.tol-intro-playing .tol-intro-progress { animation: tolIntroProgress var(--tol-time) linear both; }
 @keyframes tolIntroScene {
   0% { opacity: 0; } 7%, 68% { opacity: 1; }
-  78% { opacity: .71; } 85%, 100% { opacity: .24; }
-}
-/* Camera tracks the actual C/B/A/S positions in the supplied mountain art. */
-@keyframes tolIntroClimb {
-  0% { transform: translate3d(0,-29%,0) scale(1.61); animation-timing-function: ease-out; }
-  16% { transform: translate3d(0,-28%,0) scale(1.66); animation-timing-function: cubic-bezier(.55,.04,.22,.98); }
-  25% { transform: translate3d(0,2%,0) scale(1.66); animation-timing-function: ease-out; }
-  35% { transform: translate3d(0,4%,0) scale(1.71); animation-timing-function: cubic-bezier(.55,.04,.22,.98); }
-  45% { transform: translate3d(0,37%,0) scale(1.67); animation-timing-function: ease-out; }
-  54% { transform: translate3d(0,39%,0) scale(1.71); animation-timing-function: cubic-bezier(.55,.04,.22,.98); }
-  63% { transform: translate3d(0,64%,0) scale(1.76); animation-timing-function: ease-out; }
-  72% { transform: translate3d(0,65%,0) scale(1.79); animation-timing-function: cubic-bezier(.4,.01,.25,1); }
-  84%, 100% { transform: translate3d(0,0,0) scale(1.035); }
-}
-@keyframes tolIntroWash {
-  0%, 18% { background: radial-gradient(ellipse at 50% 52%,#c4c8ce,transparent 56%); }
-  23%, 37% { background: radial-gradient(ellipse at 50% 52%,#b879ee,transparent 56%); }
-  43%, 56% { background: radial-gradient(ellipse at 50% 52%,#e5bb59,transparent 56%); }
-  62%, 75% { background: radial-gradient(ellipse at 50% 52%,#ff293e,transparent 56%); opacity: .29; }
-  84%, 100% { opacity: 0; }
+  77% { opacity: .72; } 85%, 100% { opacity: .36; }
 }
 @keyframes tolIntroActive {
   0%, 100% { opacity: .4; transform: translateX(0); color: #c2c3ca; }
@@ -176,10 +141,10 @@ html.tol-intro-scrolllock { overflow: hidden; }
 }
 @keyframes tolIntroProgress { to { transform: scaleX(1); } }
 #tol-cinematic-intro.tol-intro-no-art .tol-intro-title { animation: none; opacity: 1; transform: translate(-50%,-50%); }
-#tol-cinematic-intro.tol-intro-no-art .tol-intro-tiers { display: none; }
-/* Portrait uses full-width mountain artwork and a horizontal tier progression. */
+#tol-cinematic-intro.tol-intro-no-art .tol-intro-tiers,
+#tol-cinematic-intro.tol-intro-no-art .tol-intro-camera { display: none; }
+/* Portrait video is rendered from a dedicated mobile camera. */
 @media (max-width: 700px), (orientation: portrait) {
-  #tol-cinematic-intro .tol-intro-camera { width: 100%; mask-image: none; -webkit-mask-image: none; }
   #tol-cinematic-intro .tol-intro-kicker { left: max(16px,calc(env(safe-area-inset-left,0px) + 10px)); top: max(20px,calc(env(safe-area-inset-top,0px) + 12px)); font-size: 10px; letter-spacing: .12em; }
   #tol-cinematic-intro .tol-intro-kicker span { font-size: 9px; }
   #tol-cinematic-intro .tol-intro-skip { right: max(12px,calc(env(safe-area-inset-right,0px) + 6px)); top: max(12px,calc(env(safe-area-inset-top,0px) + 4px)); padding: 0 12px; }
@@ -195,19 +160,6 @@ html.tol-intro-scrolllock { overflow: hidden; }
   #tol-cinematic-intro .tol-intro-emblem { font-size: clamp(105px,36vw,205px); }
   #tol-cinematic-intro .tol-intro-divider { margin: 21px auto 13px; }
   #tol-cinematic-intro .tol-intro-tagline { font-size: clamp(17px,5.15vw,30px); }
-  #tol-cinematic-intro .tol-intro-ambient { filter: blur(14px) brightness(.48); }
-  #tol-cinematic-intro.tol-intro-playing .tol-intro-mountain { animation-name: tolIntroClimbPortrait; }
-}
-@keyframes tolIntroClimbPortrait {
-  0% { transform: translate3d(0,-25%,0) scale(1.50); animation-timing-function: ease-out; }
-  16% { transform: translate3d(0,-24%,0) scale(1.54); animation-timing-function: cubic-bezier(.55,.04,.22,.98); }
-  25% { transform: translate3d(0,3%,0) scale(1.55); animation-timing-function: ease-out; }
-  35% { transform: translate3d(0,4%,0) scale(1.58); animation-timing-function: cubic-bezier(.55,.04,.22,.98); }
-  45% { transform: translate3d(0,32%,0) scale(1.57); animation-timing-function: ease-out; }
-  54% { transform: translate3d(0,34%,0) scale(1.61); animation-timing-function: cubic-bezier(.55,.04,.22,.98); }
-  63% { transform: translate3d(0,55%,0) scale(1.65); animation-timing-function: ease-out; }
-  72% { transform: translate3d(0,56%,0) scale(1.68); animation-timing-function: cubic-bezier(.4,.01,.25,1); }
-  84%, 100% { transform: translate3d(0,0,0) scale(1.025); }
 }
 @media (max-height: 470px) and (orientation: landscape) {
   #tol-cinematic-intro .tol-intro-emblem { font-size: 38vh; }
