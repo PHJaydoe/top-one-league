@@ -6,10 +6,50 @@ const status=s=>$('status').textContent=s;
 async function api(action,extra={}){const r=await fetch(TOL_CONFIG.url+'/functions/v1/tol-admin',{method:'POST',headers:{apikey:TOL_CONFIG.key,'Content-Type':'application/json'},body:JSON.stringify({action,token,...extra})});const j=await r.json();if(!r.ok||j.error)throw Error(j.error||'Request failed');return j;}
 const activeTeams=()=>data.teams.filter(t=>['East','West'].includes(t.conference));const name=id=>data.teams.find(t=>t.id===id)?.name||'Unknown';const opts=(items,selected)=>items.map(([id,n])=>`<option value="${E(id)}" ${id===selected?'selected':''}>${E(n)}</option>`).join('');
 function localDate(d){const x=new Date(d);return new Date(x.getTime()-x.getTimezoneOffset()*60000).toISOString().slice(0,16)}
-async function load(){data=await api('load');const t=activeTeams().map(t=>[t.id,t.name]);for(const id of ['winner','loser'])$(id).innerHTML=opts(t,$(id).value);$('games').innerHTML='<div class="scroll"><table><thead><tr><th>Date</th><th>Winner</th><th>Score</th><th>Loser</th><th></th></tr></thead><tbody>'+data.games.map(g=>`<tr><td>${E(new Date(g.game_date).toLocaleDateString())}</td><td>${E(name(g.winner_id))}</td><td>${E(g.winner_score)}–${E(g.loser_score)}</td><td>${E(name(g.loser_id))}</td><td><button data-game="${E(g.id)}">View / edit</button></td></tr>`).join('')+'</tbody></table></div>'; $('games').querySelectorAll('button').forEach(b=>b.onclick=()=>edit(b.dataset.game));}
+function renderGames(){
+  $('games').innerHTML='<div class="scroll"><table><thead><tr><th>Date</th><th>Winner</th><th>Score</th><th>Loser</th><th>Actions</th></tr></thead><tbody>'+data.games.map(g=>`<tr><td>${E(new Date(g.game_date).toLocaleDateString())}</td><td>${E(name(g.winner_id))}</td><td>${E(g.winner_score)}–${E(g.loser_score)}</td><td>${E(name(g.loser_id))}</td><td class="game-actions"><button type="button" data-game="${E(g.id)}">View / edit</button><button type="button" class="danger-button" data-delete="${E(g.id)}">Delete game</button></td></tr>`).join('')+'</tbody></table></div>';
+  if(!data.games.length)$('games').innerHTML='<p>No published games.</p>';
+  $('games').querySelectorAll('[data-game]').forEach(b=>b.onclick=()=>{if(!busy)edit(b.dataset.game)});
+  $('games').querySelectorAll('[data-delete]').forEach(b=>b.onclick=()=>openDelete(b.dataset.delete));
+}
+async function load(){data=await api('load');const t=activeTeams().map(t=>[t.id,t.name]);for(const id of ['winner','loser'])$(id).innerHTML=opts(t,$(id).value);renderGames();}
+let deleting=null;
+function openDelete(id){
+  if(busy||!token)return;
+  const g=data.games.find(x=>x.id===id);if(!g)return status('Game not found. Refresh data first.');
+  deleting={...g};
+  $('delete-summary').textContent=name(g.winner_id)+' '+g.winner_score+' – '+g.loser_score+' '+name(g.loser_id)+' · '+new Date(g.game_date).toLocaleDateString();
+  $('delete-code').value='';$('delete-status').textContent='';$('delete-dialog').showModal();$('delete-code').focus();
+}
+function cancelDelete(){
+  if(busy)return;
+  $('delete-code').value='';deleting=null;$('delete-dialog').close();
+}
+$('delete-cancel').onclick=cancelDelete;
+$('delete-dialog').addEventListener('cancel',e=>{if(busy)e.preventDefault();else {deleting=null;$('delete-code').value='';}});
+$('delete-edit').onclick=()=>{if(editing)openDelete(editing)};
+$('delete-form').onsubmit=async e=>{
+  e.preventDefault();if(busy||!token||!deleting)return;
+  const g=deleting, code=$('delete-code').value;
+  $('delete-code').value='';$('delete-status').textContent='Removing game…';busy=true;
+  $('delete-confirm').disabled=true;$('delete-cancel').disabled=true;
+  try{
+    const expected={winner_id:g.winner_id,loser_id:g.loser_id,winner_score:Number(g.winner_score),loser_score:Number(g.loser_score),game_date:g.game_date};
+    const r=await fetch(TOL_CONFIG.url+'/functions/v1/tol-delete-game',{method:'POST',headers:{apikey:TOL_CONFIG.key,'Content-Type':'application/json'},body:JSON.stringify({game_id:g.id,expected,code})});
+    const j=await r.json().catch(()=>({}));
+    if(!r.ok||!['deleted','already_removed'].includes(j.status)){throw Error(j.error||'Delete service unavailable. Check the Supabase function deployment.');}
+    data.games=data.games.filter(x=>x.id!==g.id);renderGames();
+    if(editing===g.id)reset();
+    deleting=null;$('delete-dialog').close();
+    const message=j.status==='already_removed'?'Game was already removed.':`Game deleted. ${Number(j.removed_stats)||0} player stat rows removed. Affected overalls recalculated.`;
+    status(message+' Standings and playoff bracket update automatically.');
+    try{await load();}catch{status(message+' Refresh failed; use Refresh data to reload.');}
+  }catch(err){$('delete-status').textContent=err.message||'Removal not confirmed. Refresh data before retrying.';$('delete-code').focus();}
+  finally{busy=false;$('delete-confirm').disabled=false;$('delete-cancel').disabled=false;}
+};
 function rows(stats=[]){$('boxscore').hidden=$('forfeit').checked;$('boxscore').innerHTML=['winner','loser'].map(side=>{const id=$(side).value;const roster=data.players.filter(p=>p.team_id===id);const old=stats.filter(s=>s.team_id===id);const choices=[...roster,...data.players.filter(p=>old.some(s=>s.player_id===p.id)&&!roster.some(x=>x.id===p.id))];return `<h3>${E(name(id))}</h3><div class="scroll"><table><thead><tr><th>Player</th>${labels.map(x=>`<th>${x}</th>`).join('')}<th>Grade</th></tr></thead><tbody>${Array.from({length:5},(_,i)=>{const s=old[i]||{};return `<tr data-team="${E(id)}"><td><select class="player"><option value="">Select player</option>${opts(choices.map(p=>[p.id,p.gamertag]),s.player_id)}</select></td>${fields.map(f=>`<td><input data-field="${f}" type="number" min="0" value="${E(s[f]??0)}"></td>`).join('')}<td><input class="grade" maxlength="3" value="${E(s.teammate_grade||'')}"></td></tr>`}).join('')}</tbody></table></div>`}).join('');}
-function reset(){editing=null;$('editor').hidden=false;$('players').hidden=true;$('game').reset();$('date').value=localDate(new Date());$('loser').selectedIndex=1;$('publish').textContent='Publish game';rows();}
-async function edit(id){try{const g=data.games.find(x=>x.id===id);const {stats}=await api('game_stats',{game_id:id});editing=id;$('editor').hidden=false;$('players').hidden=true;for(const [k,v] of Object.entries({winner:g.winner_id,loser:g.loser_id,ws:g.winner_score,ls:g.loser_score,date:localDate(g.game_date),message:g.discord_message_id}))$(k).value=v;$('forfeit').checked=!stats.length;rows(stats);$('publish').textContent='Save corrections';$('editor').scrollIntoView();}catch(e){status(e.message)}}
+function reset(){editing=null;$('delete-edit').hidden=true;$('editor').hidden=false;$('players').hidden=true;$('game').reset();$('date').value=localDate(new Date());$('loser').selectedIndex=1;$('publish').textContent='Publish game';rows();}
+async function edit(id){try{const g=data.games.find(x=>x.id===id);const {stats}=await api('game_stats',{game_id:id});editing=id;$('delete-edit').hidden=false;$('editor').hidden=false;$('players').hidden=true;for(const [k,v] of Object.entries({winner:g.winner_id,loser:g.loser_id,ws:g.winner_score,ls:g.loser_score,date:localDate(g.game_date),message:g.discord_message_id}))$(k).value=v;$('forfeit').checked=!stats.length;rows(stats);$('publish').textContent='Save corrections';$('editor').scrollIntoView();}catch(e){status(e.message)}}
 $('login').onsubmit=async e=>{e.preventDefault();try{token=(await api('login',{code:$('code').value})).token;$('code').value='';await load();$('login').hidden=true;$('portal').hidden=false;$('lock').hidden=false;reset();status('Portal unlocked.');}catch(e){status(e.message)}};
 $('lock').onclick=()=>location.reload();$('new').onclick=reset;$('reload').onclick=async()=>{try{await load();reset();status('Refreshed.')}catch(e){status(e.message)}};for(const id of ['winner','loser'])$(id).onchange=()=>rows();$('forfeit').onchange=()=>{$('boxscore').hidden=$('forfeit').checked};
 $('game').onsubmit=async e=>{e.preventDefault();if(busy)return;const game={winner_id:$('winner').value,loser_id:$('loser').value,winner_score:Number($('ws').value),loser_score:Number($('ls').value),game_date:new Date($('date').value).toISOString(),discord_message_id:$('message').value.trim()};const stats=$('forfeit').checked?[]:[...$('boxscore').querySelectorAll('tr[data-team]')].filter(r=>r.querySelector('.player').value).map(r=>{const player_id=r.querySelector('.player').value;return {player_id,team_id:r.dataset.team,screenshot_gamertag:data.players.find(p=>p.id===player_id).gamertag,teammate_grade:r.querySelector('.grade').value||null,...Object.fromEntries([...r.querySelectorAll('[data-field]')].map(i=>[i.dataset.field,Number(i.value)]))}});if(!$('forfeit').checked&&stats.length!==10)return status('Select five players on each team.');if(!confirm('Save this official result?'))return;busy=true;$('publish').disabled=true;try{await api(editing?'edit_game':'add_game',{game_id:editing,game,stats,forfeit:$('forfeit').checked});await load();reset();status('Game saved.');}catch(e){status(e.message)}finally{busy=false;$('publish').disabled=false}};
