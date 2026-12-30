@@ -48,9 +48,65 @@ $('delete-form').onsubmit=async e=>{
   finally{busy=false;$('delete-confirm').disabled=false;$('delete-cancel').disabled=false;}
 };
 function rows(stats=[]){$('boxscore').hidden=$('forfeit').checked;$('boxscore').innerHTML=['winner','loser'].map(side=>{const id=$(side).value;const roster=data.players.filter(p=>p.team_id===id);const old=stats.filter(s=>s.team_id===id);const choices=[...roster,...data.players.filter(p=>old.some(s=>s.player_id===p.id)&&!roster.some(x=>x.id===p.id))];return `<h3>${E(name(id))}</h3><div class="scroll"><table><thead><tr><th>Player</th>${labels.map(x=>`<th>${x}</th>`).join('')}<th>Grade</th></tr></thead><tbody>${Array.from({length:5},(_,i)=>{const s=old[i]||{};return `<tr data-team="${E(id)}"><td><select class="player"><option value="">Select player</option>${opts(choices.map(p=>[p.id,p.gamertag]),s.player_id)}</select></td>${fields.map(f=>`<td><input data-field="${f}" type="number" min="0" value="${E(s[f]??0)}"></td>`).join('')}<td><input class="grade" maxlength="3" value="${E(s.teammate_grade||'')}"></td></tr>`}).join('')}</tbody></table></div>`}).join('');}
-function reset(){editing=null;$('delete-edit').hidden=true;$('editor').hidden=false;$('players').hidden=true;$('game').reset();$('date').value=localDate(new Date());$('loser').selectedIndex=1;$('publish').textContent='Publish game';rows();}
-async function edit(id){try{const g=data.games.find(x=>x.id===id);const {stats}=await api('game_stats',{game_id:id});editing=id;$('delete-edit').hidden=false;$('editor').hidden=false;$('players').hidden=true;for(const [k,v] of Object.entries({winner:g.winner_id,loser:g.loser_id,ws:g.winner_score,ls:g.loser_score,date:localDate(g.game_date),message:g.discord_message_id}))$(k).value=v;$('forfeit').checked=!stats.length;rows(stats);$('publish').textContent='Save corrections';$('editor').scrollIntoView();}catch(e){status(e.message)}}
+// Dedicated new-forfeit workflow. Normal game creation and correction stay on tol-admin.
+const forfeitSelected=()=>$('forfeit').checked;
+function syncForfeit(){
+  const on=forfeitSelected();
+  // Keep native required validation for normally played games only.
+  $('ws').required=!on;$('ls').required=!on;
+  $('boxscore').hidden=on;
+  $('forfeit-note').hidden=!on;
+  $('message-label').hidden=on&&!editing;
+  $('publish').textContent=editing?'Save corrections':on?'Publish forfeit win':'Publish game';
+  if(on&&!editing){
+    if($('ws').value.trim()==='')$('ws').value='25';
+    if($('ls').value.trim()==='')$('ls').value='0';
+  }
+}
+let pendingForfeit=null;
+function openForfeit(game){
+  if(!token||busy)return;
+  // Generate once and reuse the same UUID on retry; a network error cannot duplicate this game.
+  pendingForfeit={request_id:crypto.randomUUID(),game};
+  $('forfeit-summary').textContent=name(game.winner_id)+' '+game.winner_score+' – '+game.loser_score+' '+name(game.loser_id)+' · '+new Date(game.game_date).toLocaleDateString();
+  $('forfeit-code').value='';$('forfeit-status').textContent='';
+  $('forfeit-dialog').showModal();$('forfeit-code').focus();
+}
+function cancelForfeit(){
+  if(busy)return;
+  pendingForfeit=null;$('forfeit-code').value='';$('forfeit-dialog').close();
+}
+$('forfeit-cancel').onclick=cancelForfeit;
+$('forfeit-dialog').addEventListener('cancel',e=>{if(busy)e.preventDefault();else{pendingForfeit=null;$('forfeit-code').value='';}});
+$('forfeit-form').onsubmit=async e=>{
+  e.preventDefault();if(busy||!token||!pendingForfeit)return;
+  const code=$('forfeit-code').value;
+  $('forfeit-code').value='';$('forfeit-status').textContent='Publishing official forfeit…';busy=true;
+  for(const id of ['forfeit-confirm','forfeit-cancel','publish'])$(id).disabled=true;
+  try{
+    const r=await fetch(TOL_CONFIG.url+'/functions/v1/tol-forfeit-game',{method:'POST',headers:{apikey:TOL_CONFIG.key,'Content-Type':'application/json'},body:JSON.stringify({...pendingForfeit,code})});
+    const j=await r.json().catch(()=>({}));
+    if(!r.ok||!['published','already_published'].includes(j.status)){
+      if(r.status===404)throw Error('Forfeit service is not deployed yet. Install the tol-forfeit-game Edge Function.');
+      throw Error(j.error||'Forfeit was not confirmed. Retry in this dialog or refresh the games list before starting again.');
+    }
+    pendingForfeit=null;$('forfeit-dialog').close();
+    const message=j.status==='already_published'?'This forfeit was already published; no duplicate added.':'Forfeit win published. No individual stats added.';
+    reset();status(message);
+    try{await load();status(message+' Standings and playoff seeding will use the verified result.');}
+    catch{status(message+' Use Refresh data to reload the game list.');}
+  }catch(err){$('forfeit-status').textContent=err.message||'Forfeit not confirmed. Retry here or refresh data before starting again.';$('forfeit-code').focus();}
+  finally{busy=false;for(const id of ['forfeit-confirm','forfeit-cancel','publish'])$(id).disabled=false;}
+};
+function reset(){editing=null;$('delete-edit').hidden=true;$('editor').hidden=false;$('players').hidden=true;$('game').reset();$('date').value=localDate(new Date());$('loser').selectedIndex=1;rows();syncForfeit();}
+async function edit(id){try{const g=data.games.find(x=>x.id===id);const {stats}=await api('game_stats',{game_id:id});editing=id;$('delete-edit').hidden=false;$('editor').hidden=false;$('players').hidden=true;for(const [k,v] of Object.entries({winner:g.winner_id,loser:g.loser_id,ws:g.winner_score,ls:g.loser_score,date:localDate(g.game_date),message:g.discord_message_id}))$(k).value=v;$('forfeit').checked=!stats.length;rows(stats);syncForfeit();$('editor').scrollIntoView();}catch(e){status(e.message)}}
 $('login').onsubmit=async e=>{e.preventDefault();try{token=(await api('login',{code:$('code').value})).token;$('code').value='';await load();$('login').hidden=true;$('portal').hidden=false;$('lock').hidden=false;reset();status('Portal unlocked.');}catch(e){status(e.message)}};
-$('lock').onclick=()=>location.reload();$('new').onclick=reset;$('reload').onclick=async()=>{try{await load();reset();status('Refreshed.')}catch(e){status(e.message)}};for(const id of ['winner','loser'])$(id).onchange=()=>rows();$('forfeit').onchange=()=>{$('boxscore').hidden=$('forfeit').checked};
-$('game').onsubmit=async e=>{e.preventDefault();if(busy)return;const game={winner_id:$('winner').value,loser_id:$('loser').value,winner_score:Number($('ws').value),loser_score:Number($('ls').value),game_date:new Date($('date').value).toISOString(),discord_message_id:$('message').value.trim()};const stats=$('forfeit').checked?[]:[...$('boxscore').querySelectorAll('tr[data-team]')].filter(r=>r.querySelector('.player').value).map(r=>{const player_id=r.querySelector('.player').value;return {player_id,team_id:r.dataset.team,screenshot_gamertag:data.players.find(p=>p.id===player_id).gamertag,teammate_grade:r.querySelector('.grade').value||null,...Object.fromEntries([...r.querySelectorAll('[data-field]')].map(i=>[i.dataset.field,Number(i.value)]))}});if(!$('forfeit').checked&&stats.length!==10)return status('Select five players on each team.');if(!confirm('Save this official result?'))return;busy=true;$('publish').disabled=true;try{await api(editing?'edit_game':'add_game',{game_id:editing,game,stats,forfeit:$('forfeit').checked});await load();reset();status('Game saved.');}catch(e){status(e.message)}finally{busy=false;$('publish').disabled=false}};
+$('lock').onclick=()=>location.reload();$('new').onclick=reset;$('reload').onclick=async()=>{try{await load();reset();status('Refreshed.')}catch(e){status(e.message)}};for(const id of ['winner','loser'])$(id).onchange=()=>rows();$('forfeit').onchange=syncForfeit;
+$('game').onsubmit=async e=>{e.preventDefault();if(busy)return;const on=forfeitSelected();const d=new Date($('date').value);if(!Number.isFinite(d.getTime()))return status('Select a valid game date/time.');
+const score=(id,fallback)=>$(id).value.trim()===''?(on?fallback:NaN):Number($(id).value);
+const game={winner_id:$('winner').value,loser_id:$('loser').value,winner_score:score('ws',25),loser_score:score('ls',0),game_date:d.toISOString(),discord_message_id:$('message').value.trim()};
+if(!game.winner_id||!game.loser_id||game.winner_id===game.loser_id)return status('Choose two different teams.');
+if(!Number.isSafeInteger(game.winner_score)||!Number.isSafeInteger(game.loser_score)||game.loser_score<0||game.winner_score<=game.loser_score)return status('Enter valid whole-number scores, with the winning team ahead.');
+if(on&&!editing){delete game.discord_message_id;$('ws').value=String(game.winner_score);$('ls').value=String(game.loser_score);return openForfeit(game);}
+const stats=$('forfeit').checked?[]:[...$('boxscore').querySelectorAll('tr[data-team]')].filter(r=>r.querySelector('.player').value).map(r=>{const player_id=r.querySelector('.player').value;return {player_id,team_id:r.dataset.team,screenshot_gamertag:data.players.find(p=>p.id===player_id).gamertag,teammate_grade:r.querySelector('.grade').value||null,...Object.fromEntries([...r.querySelectorAll('[data-field]')].map(i=>[i.dataset.field,Number(i.value)]))}});if(!$('forfeit').checked&&stats.length!==10)return status('Select five players on each team.');if(!confirm('Save this official result?'))return;busy=true;$('publish').disabled=true;try{await api(editing?'edit_game':'add_game',{game_id:editing,game,stats,forfeit:$('forfeit').checked});await load();reset();status('Game saved.');}catch(e){status(e.message)}finally{busy=false;$('publish').disabled=false}};
 $('manage').onclick=()=>{$('editor').hidden=true;$('players').hidden=false;$('players').innerHTML='<h2>Manage players</h2><label>Player<select id="pick">'+opts(data.players.map(p=>[p.id,p.gamertag]))+'</select></label><div id="playerform"></div>';const draw=()=>{const p=data.players.find(p=>p.id===$('pick').value);if(!p)return;$('playerform').innerHTML=`<form id="pf"><div class="grid"><label>Gamertag<input id="tag" required value="${E(p.gamertag)}"></label><label>Team<select id="pt"><option value="">Free agent</option>${opts(activeTeams().map(t=>[t.id,t.name]),p.team_id)}</select></label><label>Tier<select id="tier">${opts(['S','A','B','C'].map(x=>[x,x]),p.tier)}</select></label><label>Overall<input id="ovr" type="number" min="0" max="99" value="${E(p.overall)}"></label><label>Position<input id="pos" value="${E(p.position)}"></label><label>Secondary position<input id="sec" value="${E(p.secondary_position)}"></label></div><label class="check"><input id="bench" type="checkbox" ${p.bench?'checked':''}> Bench</label><button>Save player</button></form>`;$('pf').onsubmit=async e=>{e.preventDefault();try{await api('edit_player',{player_id:p.id,player:{gamertag:$('tag').value,team_id:$('pt').value||null,tier:$('tier').value,overall:$('ovr').value===''?null:Number($('ovr').value),position:$('pos').value,secondary_position:$('sec').value,bench:$('bench').checked}});await load();status('Player saved.')}catch(e){status(e.message)}}};$('pick').onchange=draw;draw()};

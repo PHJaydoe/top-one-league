@@ -17,3 +17,14 @@
 #delete-confirm{background:#c7193e}
 #delete-dialog input{padding:12px}
 @media(max-width:540px){#delete-dialog form{padding:16px}.game-actions button{display:block;width:100%}}
+
+/* Forfeit entry uses a separate, score-optional flow. */
+.forfeit-note{border-left:4px solid #ff2949;padding:10px 13px;margin:12px 0;background:#28212a;color:#ffd8de;border-radius:4px;font-size:13px;line-height:1.5}
+#forfeit-dialog{width:min(94vw,520px);padding:0;border:1px solid #e94860;border-top:5px solid #ff2949;border-radius:10px;color:#fff;background:#1b1d24;box-shadow:0 25px 90px #000c}
+#forfeit-dialog::backdrop{background:#050609c9;backdrop-filter:blur(3px)}
+#forfeit-dialog form{padding:24px;margin:0}
+#forfeit-summary{background:#282b34;padding:12px;border-left:4px solid #ff2949;font-weight:800;font-size:16px}
+.forfeit-detail{color:#c4c7d1;font-size:13px;line-height:1.5}
+#forfeit-status{color:#ffbec9;min-height:20px;white-space:pre-wrap}
+#forfeit-dialog input{padding:12px}
+@media(max-width:540px){#forfeit-dialog form{padding:16px}}
