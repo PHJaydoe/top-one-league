@@ -30,7 +30,7 @@ function compute(data,raw){
    const shooting={fgm:0,fga:0,three_pm:0,three_pa:0};
    function accumulate(dest,r){for(const k of nums.slice(0,6))dest[k]+=val(r,k);
      for(const [m,a] of [['fgm','fga'],['three_pm','three_pa']])if(valid(r[m])&&valid(r[a])&&Number(r[m])>=0&&Number(r[a])>=Number(r[m])){dest[m]+=Number(r[m]);dest[a]+=Number(r[a]);}}
-   for(const r of rows){const pid=String(r.player_id),gid=String(r.game_id);if(!grouped.has(pid))grouped.set(pid,{s:fresh(),games:new Set(),screenName:r.screenshot_gamertag});const p=grouped.get(pid);p.games.add(gid);accumulate(p.s,r);if(!perGame.has(gid))perGame.set(gid,[]);perGame.get(gid).push(r);}
+   for(const r of rows){const pid=String(r.player_id),gid=String(r.game_id);if(!grouped.has(pid))grouped.set(pid,{s:fresh(),games:new Set(),screenName:r.gamertag||r.screenshot_gamertag});const p=grouped.get(pid);p.games.add(gid);accumulate(p.s,r);if(!perGame.has(gid))perGame.set(gid,[]);perGame.get(gid).push(r);}
    // Team shooting and counting stats require five unique contributors and complete box-score fields.
    // Published scoreboard scores remain usable when either team has a real player-stat row.
    let complete=0,fgGames=0,threeGames=0;
@@ -57,8 +57,20 @@ async function load(data){
  const ids=[...new Set(games.map(g=>String(g.id)))].sort();
  const signature=JSON.stringify(games.map(g=>[g.id,g.winner_score,g.loser_score,g.winner_id,g.loser_id]).sort());
  if(cache&&cache.signature===signature&&Date.now()-cache.time<30000){return cache.promise;}
- const promise=(async()=>{const raw=[];for(let i=0;i<ids.length;i+=35){const chunk=ids.slice(i,i+35);for(let off=0;;){const q=new URLSearchParams({select:'game_id,player_id,team_id,screenshot_gamertag,'+nums.join(','),game_id:'in.('+chunk.join(',')+')',order:'game_id.asc,player_id.asc,team_id.asc',limit:'200',offset:String(off)});let r=await fetch(cfg.url+'/rest/v1/player_stats?'+q,{headers:{apikey:cfg.key}});if(r.status===400||r.status===403){q.set('select','game_id,player_id,team_id,'+nums.join(','));r=await fetch(cfg.url+'/rest/v1/player_stats?'+q,{headers:{apikey:cfg.key}});}if(!r.ok)throw Error('Player stats request failed ('+r.status+')');const rows=await r.json();if(!Array.isArray(rows))throw Error('Unexpected stats response');raw.push(...rows);if(!rows.length)break;off+=rows.length;if(off>20000)throw Error('Unexpected box-score result size');}}return raw;})();
+ const promise=(async()=>{
+   const response=await fetch(cfg.url+'/rest/v1/rpc/tol_scout_box_scores',{method:'POST',headers:{apikey:cfg.key,'Content-Type':'application/json'},body:'{}'});
+   if(!response.ok){let error={};try{error=await response.json();}catch{};const code=error?.code||'';const message=response.status===404||code==='PGRST202'?'Scouting endpoint not installed. Run TOL-Scouting-Read-Access.sql in Supabase.':(response.status===401||response.status===403?'Scouting endpoint access denied. Run TOL-Scouting-Read-Access.sql in Supabase.':'Scouting endpoint returned HTTP '+response.status+'. Try again.');throw Error(message);}
+   const result=await response.json();if(!Array.isArray(result))throw Error('Unexpected scouting endpoint response');const relevant=new Set(ids);
+   return result.filter(row=>relevant.has(String(row.game_id)));
+ })();
  cache={signature,time:Date.now(),promise};try{return await promise;}catch(e){if(cache?.promise===promise)cache=null;throw e;}
+}
+function showPartial(root,t,data,reason,retry){
+ const id=String(t.id),roster=(data.players||[]).filter(p=>String(p.team_id)===id),averages=(data.averages||[]).filter(p=>String(p.team_id)===id),lookup=new Map(averages.map(p=>[String(p.player_id),p]));
+ const pool=new Map(roster.map(p=>[String(p.id),p]));for(const p of averages)if(!pool.has(String(p.player_id)))pool.set(String(p.player_id),{id:p.player_id,gamertag:p.gamertag,tier:p.tier,position:p.position});
+ const part={players:Array.from(pool.values()).map(p=>{const a=lookup.get(String(p.id))||{};const n=k=>valid(a[k])?Number(a[k]):null;return {id:p.id,name:p.gamertag||a.gamertag||'Unlisted player',position:p.position||a.position||'—',tier:p.tier||a.tier||'—',overall:Number(a.games_played)>0&&valid(p.overall)?Number(p.overall):null,gp:n('games_played'),ppg:n('ppg'),rpg:n('rpg'),apg:n('apg'),spg:n('spg'),bpg:n('bpg'),topg:n('topg'),fg:n('fg_percentage'),three:n('three_percentage'),past:false,link:true};})};
+ root.innerHTML='<div class="sc-alert" role="alert"><b>Team box scores unavailable</b><span>'+esc(reason)+'</span><button type="button" class="sc-retry">Retry team stats</button></div><div class="sc-rank-grid">'+[['OFFENSE','PPG · RANK'],['DEFENSE','POINTS ALLOWED · RANK'],['FIELD GOAL','TEAM FG%'],['THREE POINT','TEAM 3P%']].map(([a,b])=>'<div class="sc-tile"><span>'+a+'</span><strong>—</strong><small>'+b+'</small></div>').join('')+'</div><div class="sc-roster-title"><h3>PUBLISHED PLAYER AVERAGES</h3><span>Existing league data</span></div><p class="sc-method">Player averages shown from the public league view. Team-specific box-score totals and rankings will appear when the read-only endpoint is available.</p><div class="sc-player-table"></div>';
+ const table=root.querySelector('.sc-player-table');let sort='ppg',dir=-1;const redraw=()=>drawTable(table,part,sort,dir,false);redraw();table.onclick=e=>{const b=e.target.closest('[data-sc-sort]');if(b){const k=b.dataset.scSort;dir=k===sort?-dir:(k==='name'||k==='position'||k==='tier'?1:-1);sort=k;redraw();}else if(e.target.closest('a'))close();};root.querySelector('.sc-retry').onclick=retry;
 }
 let active=null,stopAnimation=()=>{},seq=0;
 const columns=[['name','PLAYER'],['position','POS'],['tier','TIER'],['overall','OVR'],['gp','GP'],['ppg','PTS'],['rpg','REB'],['apg','AST'],['spg','STL'],['bpg','BLK'],['topg','TO'],['fg','FG%'],['three','3P%']];
@@ -67,7 +79,7 @@ function drawTable(el,stats,sort,dir,preview){
  el.innerHTML='<div class="sc-table-scroll"><table class="sc-table"><thead><tr>'+columns.map(([key,label])=>'<th scope="col" aria-sort="'+(sort===key?(dir===-1?'descending':'ascending'):'none')+'"><button type="button" data-sc-sort="'+key+'">'+label+(sort===key?(dir===-1?' ↓':' ↑'):'')+'</button></th>').join('')+'</tr></thead><tbody>'+rows.map(p=>'<tr>'+columns.map(([k])=>{
    if(k==='name')return '<td>'+(p.link&&!preview?'<a href="#player/'+esc(encodeURIComponent(p.id))+'">'+esc(p.name)+'</a>':'<span>'+esc(p.name)+'</span>')+(p.past?'<small>Former roster</small>':'')+'</td>';
    if(k==='tier')return '<td><span class="sc-tier sc-tier-'+esc(p.tier)+'">'+esc(p.tier)+'</span></td>';
-   const v=k==='overall'?(p.overall??'NR'):k==='gp'?p.gp:k==='fg'||k==='three'?fmtPct(p[k]):typeof p[k]==='number'||p[k]==null?fmt(p[k]):p[k];return '<td>'+esc(v)+'</td>';
+   const v=k==='overall'?(p.overall??'NR'):k==='gp'?(p.gp??'—'):k==='fg'||k==='three'?fmtPct(p[k]):typeof p[k]==='number'||p[k]==null?fmt(p[k]):p[k];return '<td>'+esc(v)+'</td>';
  }).join('')+'</tr>').join('')+'</tbody></table></div>'+(rows.length?'':'<p class="sc-status">No roster or player box scores available.</p>');
 }
 function showStats(root,s,preview,stale){
@@ -77,15 +89,23 @@ function showStats(root,s,preview,stale){
  const table=root.querySelector('.sc-player-table');let sort='ppg',dir=-1;const redraw=()=>drawTable(table,s,sort,dir,preview);redraw();table.onclick=e=>{const b=e.target.closest('[data-sc-sort]');if(b){const k=b.dataset.scSort;dir=k===sort?-dir:(k==='name'||k==='position'||k==='tier'?1:-1);sort=k;redraw();}else if(e.target.closest('a'))close();};
 }
 function close(){if(active){const dialog=active.dialog;active=null;if(dialog.open)dialog.close();dialog.remove();}stopAnimation();stopAnimation=()=>{};seq++;}
-async function open(t,data,{trigger,preview=false,demoRows,logoUrl}={}){
+async function open(t,data,{trigger,preview=false,demoRows,logoUrl,clipUrl,posterUrl}={}){
  close();const token=++seq, theme=TOLScoutAnimation.themes[t.slug]||['#ff2945','TOP ONE LEAGUE'];
  const dialog=document.createElement('dialog');dialog.className='sc-dialog';dialog.style.setProperty('--sc-accent',theme[0]);dialog.setAttribute('aria-labelledby','sc-title');
- const logo=logoUrl||'assets/'+t.slug+'.webp';
- dialog.innerHTML='<div class="sc-shell"><div class="sc-top"><span>TOP ONE LEAGUE / SEASON 02 · '+(preview?'DEMO SCOUTING':'SCOUTING REPORT')+'</span><button class="sc-close" type="button" aria-label="Close scouting report">×</button></div><div class="sc-hero"><canvas class="sc-canvas" aria-hidden="true"></canvas><div class="sc-hero-label">'+esc(theme[1])+'</div><div class="sc-team-head"><img alt="" src="'+esc(logo)+'"><div><div class="sc-seed">'+esc(t.conference||'')+' · '+(t.seed<=6?'SEED '+esc(t.seed):'OUTSIDE PLAYOFF FIELD')+(t.activitySwap?' · ACTIVITY SWAP':'')+'</div><h2 id="sc-title">'+esc(t.name)+'</h2><p>'+esc(t.wins)+'–'+esc(t.losses)+' <span>OFFICIAL RECORD</span></p></div></div></div><div class="sc-content"><div class="sc-status" role="status">Loading verified season statistics…</div></div><div class="sc-bottom"><button class="sc-back" type="button">← Back to bracket</button>'+(preview?'':'<a href="#team/'+esc(t.slug)+'">Full team roster →</a>')+'</div></div>';
+ const logo=logoUrl||'assets/'+t.slug+'.webp',clip=clipUrl||'assets/scout/'+t.slug+'.mp4',poster=posterUrl||'assets/scout/'+t.slug+'.webp';
+ dialog.innerHTML='<div class="sc-shell"><div class="sc-top"><span>TOP ONE LEAGUE / SEASON 02 · '+(preview?'DEMO SCOUTING':'SCOUTING REPORT')+'</span><button class="sc-close" type="button" aria-label="Close scouting report">×</button></div><div class="sc-hero"><div class="sc-visual"><video class="sc-clip" muted playsinline webkit-playsinline loop preload="metadata" poster="'+esc(poster)+'" aria-hidden="true"></video><canvas class="sc-canvas sc-fallback" aria-hidden="true" hidden></canvas><button class="sc-play" type="button" hidden>▶ Play team entrance</button><div class="sc-hero-label">'+esc(theme[1])+'</div></div><div class="sc-team-head"><img alt="" src="'+esc(logo)+'"><div><div class="sc-seed">'+esc(t.conference||'')+' · '+(t.seed<=6?'SEED '+esc(t.seed):'OUTSIDE PLAYOFF FIELD')+(t.activitySwap?' · ACTIVITY SWAP':'')+'</div><h2 id="sc-title">'+esc(t.name)+'</h2><p>'+esc(t.wins)+'–'+esc(t.losses)+' <span>OFFICIAL RECORD</span></p></div></div></div><div class="sc-content"><div class="sc-status" role="status">Loading verified season statistics…</div></div><div class="sc-bottom"><button class="sc-back" type="button">← Back to bracket</button>'+(preview?'':'<a href="#team/'+esc(t.slug)+'">Full team roster →</a>')+'</div></div>';
  document.body.append(dialog);active={dialog,trigger};dialog.addEventListener('close',()=>{if(active?.dialog===dialog){close();if(trigger?.isConnected)trigger.focus({preventScroll:true});}});dialog.addEventListener('cancel',e=>{e.preventDefault();close();if(trigger?.isConnected)trigger.focus({preventScroll:true});});dialog.onclick=e=>{if(e.target===dialog||e.target.closest('.sc-close,.sc-back,.sc-bottom a')){close();if(trigger?.isConnected&&!e.target.closest('a'))trigger.focus({preventScroll:true});}};
- dialog.showModal();dialog.querySelector('.sc-close').focus({preventScroll:true});stopAnimation=TOLScoutAnimation.start(dialog.querySelector('canvas'),t.slug);
+ dialog.showModal();dialog.querySelector('.sc-close').focus({preventScroll:true});
+ const video=dialog.querySelector('.sc-clip'),canvas=dialog.querySelector('.sc-fallback'),play=dialog.querySelector('.sc-play');let cleaned=false,stopCanvas=()=>{};
+ const reduced=window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches||false;
+ video.muted=true;video.defaultMuted=true;video.playsInline=true;video.loop=true;video.src=clip;
+ const tryPlay=async()=>{if(cleaned)return;try{await video.play();if(!cleaned)play.hidden=true;}catch{if(!cleaned)play.hidden=false;}};
+ video.addEventListener('playing',()=>{play.hidden=true;});video.addEventListener('error',()=>{if(cleaned||reduced){play.hidden=false;return;}video.hidden=true;canvas.hidden=false;play.hidden=true;stopCanvas();try{stopCanvas=TOLScoutAnimation.start(canvas,t.slug);}catch{canvas.hidden=true;video.hidden=false;play.hidden=false;}});
+ play.onclick=()=>{if(video.error){video.hidden=false;canvas.hidden=true;stopCanvas();video.load();}tryPlay();};
+ if(reduced){play.hidden=false;}else tryPlay();
+ stopAnimation=()=>{cleaned=true;stopCanvas();video.pause();video.removeAttribute('src');video.load();};
  const root=dialog.querySelector('.sc-content');
- async function fetchStats(){root.innerHTML='<div class="sc-status" role="status">Loading verified season statistics…</div>';try{const raw=preview?demoRows:await load(data);if(token!==seq)return;const stats=compute(data,raw).find(s=>String(s.id)===String(t.id));if(!stats)throw Error('Team not available');showStats(root,stats,preview,Boolean(data.error));}catch(e){if(token!==seq)return;root.innerHTML='<div class="sc-status" role="alert">Team statistics could not be loaded. <button class="sc-back" type="button">Retry</button></div>';root.querySelector('button').onclick=fetchStats;console.warn('TOL scouting:',e.message);}}
+ async function fetchStats(){root.innerHTML='<div class="sc-status" role="status">Loading verified season statistics…</div>';try{const raw=preview?demoRows:await load(data);if(token!==seq)return;const stats=compute(data,raw).find(s=>String(s.id)===String(t.id));if(!stats)throw Error('Team not available');showStats(root,stats,preview,Boolean(data.error));}catch(e){if(token!==seq)return;showPartial(root,t,data,e.message||'Connection unavailable.',fetchStats);console.warn('TOL scouting:',e.message);}}
  await fetchStats();
 }
 return {compute,open,close,load};

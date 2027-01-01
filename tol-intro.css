@@ -1,195 +1,28 @@
-/* TOL Season 02 · portrait-aware cinematic entry, isolated from the site. */
-html.tol-intro-scrolllock { overflow: hidden; }
-#tol-cinematic-intro {
-  --tol-time: 4.95s;
-  --tol-red: #ff293e;
-  position: fixed; inset: 0; z-index: 99999;
-  width: 100vw; width: 100dvw; height: 100vh; height: 100dvh;
-  max-width: none; max-height: none; margin: 0; padding: 0;
-  border: 0; overflow: hidden; isolation: isolate;
-  background: #09090c; color: #f7f7f8;
-  font-family: Arial, Helvetica, sans-serif;
-  text-align: left; box-shadow: none; border-radius: 0;
-  opacity: 1; transition: opacity .25s ease;
-}
-#tol-cinematic-intro:not([open]) { display: none; }
-#tol-cinematic-intro::backdrop { background: #09090c; }
-#tol-cinematic-intro.tol-intro-leaving { opacity: 0; }
-#tol-cinematic-intro.tol-intro-leaving::backdrop { background: transparent; }
-#tol-cinematic-intro *, #tol-cinematic-intro *::before, #tol-cinematic-intro *::after { box-sizing: border-box; }
-#tol-cinematic-intro .tol-intro-ambient {
-  position: absolute; inset: 0; z-index: -3;
-  background: radial-gradient(ellipse at 54% 34%, #260a13, #0b0a11 58%, #07070a 100%);
-}
-#tol-cinematic-intro .tol-intro-camera {
-  position: absolute; inset: 0; width: 100%; z-index: -2; overflow: hidden; opacity: 0;
-}
-#tol-cinematic-intro .tol-intro-mountain {
-  display: block; position: absolute; inset: 0; width: 100%; height: 100%;
-  max-width: none; max-height: none; object-fit: cover; object-position: center;
-  border: 0; border-radius: 0; background: transparent;
-}
-#tol-cinematic-intro .tol-intro-shade {
-  position: absolute; inset: 0; z-index: -1;
-  background: linear-gradient(180deg,rgba(5,5,8,.30),transparent 20%,transparent 74%,rgba(5,5,8,.46)),
-    radial-gradient(ellipse at center,transparent 42%,rgba(6,6,10,.16) 77%,#05050972 100%);
-  pointer-events: none;
-}
-#tol-cinematic-intro .tol-intro-grain {
-  position: absolute; inset: 0;
-  opacity: .13; pointer-events: none;
-  background-image: repeating-linear-gradient(0deg,transparent 0,transparent 3px,#000 4px,transparent 5px);
-  mix-blend-mode: multiply;
-}
-#tol-cinematic-intro .tol-intro-frame { position: absolute; inset: 0; pointer-events: none; }
-#tol-cinematic-intro .tol-intro-kicker {
-  position: absolute; top: max(28px,calc(env(safe-area-inset-top,0px) + 16px));
-  left: max(32px,calc(env(safe-area-inset-left,0px) + 18px));
-  display: flex; flex-direction: column; gap: 5px;
-  color: #f6f6f7; font-weight: 900; font-size: 12px; letter-spacing: .19em;
-}
-#tol-cinematic-intro .tol-intro-kicker span {
-  color: #ff5366; font-size: 10px; letter-spacing: .26em; font-weight: 800;
-}
-#tol-cinematic-intro .tol-intro-skip {
-  position: absolute; z-index: 4;
-  top: max(22px,calc(env(safe-area-inset-top,0px) + 10px));
-  right: max(26px,calc(env(safe-area-inset-right,0px) + 12px));
-  display: inline-flex; align-items: center; gap: 10px;
-  min-height: 44px; padding: 0 17px;
-  background: #101014d9; color: #f4f4f6; border: 1px solid #ffffff37;
-  border-radius: 3px; font: 700 12px/1 Arial, sans-serif; letter-spacing: .025em;
-  cursor: pointer; text-transform: none; box-shadow: 0 4px 24px #0008;
-}
-#tol-cinematic-intro .tol-intro-skip:hover, #tol-cinematic-intro .tol-intro-skip:focus-visible {
-  border-color: var(--tol-red); outline: 2px solid var(--tol-red); outline-offset: 3px;
-}
-#tol-cinematic-intro .tol-intro-skip span { font-size: 21px; line-height: 1; color: #ff5366; }
-#tol-cinematic-intro .tol-intro-trace {
-  position: absolute; top: 80px; bottom: 80px; left: 22px;
-  width: 1px; background: linear-gradient(transparent,#ffffff26,transparent);
-}
-#tol-cinematic-intro .tol-intro-tiers {
-  position: absolute; top: 50%; right: max(7vw,40px); transform: translateY(-50%);
-  display: flex; flex-direction: column-reverse; align-items: flex-end; gap: 11px;
-}
-#tol-cinematic-intro .tol-intro-step {
-  --tier-color: #c4c8ce;
-  position: relative; width: 73px; min-height: 52px; display: flex; align-items: center; justify-content: center;
-  gap: 5px; color: #c2c3ca; opacity: .40;
-  border-right: 2px solid #ffffff37; background: linear-gradient(90deg,transparent,#ffffff06);
-  transform: translateX(0); font-style: italic;
-}
-#tol-cinematic-intro .tol-intro-step b { font-size: 32px; line-height: 1; font-weight: 950; }
-#tol-cinematic-intro .tol-intro-step small { font: 800 8px/1 Arial,sans-serif; letter-spacing: .11em; }
-#tol-cinematic-intro .tol-intro-step-b { --tier-color: #b879ee; }
-#tol-cinematic-intro .tol-intro-step-a { --tier-color: #e5bb59; }
-#tol-cinematic-intro .tol-intro-step-s { --tier-color: #ff293e; }
-#tol-cinematic-intro .tol-intro-title {
-  position: absolute; left: 50%; top: 48%; transform: translate(-50%, -50%) scale(1.08);
-  width: min(92vw, 850px); text-align: center; opacity: 0;
-  text-shadow: 0 6px 36px #000, 0 0 80px #ff24384a;
-}
-#tol-cinematic-intro .tol-intro-emblem {
-  display: inline-block; font-size: clamp(120px, 23vw, 265px);
-  font-family: Arial Black, Arial, Helvetica, sans-serif; font-weight: 1000; font-style: italic;
-  line-height: .79; letter-spacing: -.12em; padding-right: .1em; color: #f4f4f6;
-}
-#tol-cinematic-intro .tol-intro-emblem span { color: var(--tol-red); }
-#tol-cinematic-intro .tol-intro-league {
-  font-weight: 900; font-size: clamp(11px,2.2vw,21px); letter-spacing: .34em; margin-top: 17px;
-}
-#tol-cinematic-intro .tol-intro-divider {
-  background: var(--tol-red); width: 48px; height: 3px; margin: 25px auto 16px;
-  box-shadow: 0 0 20px #ff293e;
-}
-#tol-cinematic-intro .tol-intro-tagline {
-  font-size: clamp(18px, 3.4vw, 37px); line-height: 1.1; font-weight: 900;
-  font-style: italic; letter-spacing: -.035em;
-}
-#tol-cinematic-intro .tol-intro-tagline span { color: #ff5366; }
-#tol-cinematic-intro .tol-intro-progress {
-  position: absolute; left: 0; bottom: 0; height: 3px; width: 100%;
-  background: #ff293e; transform-origin: left center; transform: scaleX(0);
-  box-shadow: 0 -1px 18px #ff293e;
-}
-#tol-cinematic-intro.tol-intro-playing .tol-intro-camera { animation: tolIntroScene var(--tol-time) both; }
-#tol-cinematic-intro.tol-intro-playing .tol-intro-tiers,
-#tol-cinematic-intro.tol-intro-playing .tol-intro-kicker,
-#tol-cinematic-intro.tol-intro-playing .tol-intro-trace { animation: tolIntroChrome var(--tol-time) both; }
-#tol-cinematic-intro.tol-intro-playing .tol-intro-step-c { animation: tolIntroActive .95s .10s both; }
-#tol-cinematic-intro.tol-intro-playing .tol-intro-step-b { animation: tolIntroActive .95s 1.05s both; }
-#tol-cinematic-intro.tol-intro-playing .tol-intro-step-a { animation: tolIntroActive .95s 2.00s both; }
-#tol-cinematic-intro.tol-intro-playing .tol-intro-step-s { animation: tolIntroActive .85s 2.95s both; }
-#tol-cinematic-intro.tol-intro-playing .tol-intro-title { animation: tolIntroTitle var(--tol-time) both; }
-#tol-cinematic-intro.tol-intro-playing .tol-intro-progress { animation: tolIntroProgress var(--tol-time) linear both; }
-@keyframes tolIntroScene {
-  0% { opacity: 0; } 7%, 68% { opacity: 1; }
-  77% { opacity: .72; } 85%, 100% { opacity: .36; }
-}
-@keyframes tolIntroActive {
-  0%, 100% { opacity: .4; transform: translateX(0); color: #c2c3ca; }
-  17%, 82% { color: var(--tier-color); opacity: 1; transform: translateX(-5px);
-    border-color: var(--tier-color); text-shadow: 0 0 22px var(--tier-color);
-    background: linear-gradient(90deg,transparent,#ffffff17); }
-}
-@keyframes tolIntroChrome { 0% { opacity: 0; } 8%, 68% { opacity: 1; } 80%, 100% { opacity: 0; } }
-@keyframes tolIntroTitle {
-  0%, 72% { opacity: 0; transform: translate(-50%,-50%) scale(1.2); }
-  78% { opacity: 1; transform: translate(-50%,-50%) scale(.96); }
-  83%, 100% { opacity: 1; transform: translate(-50%,-50%) scale(1); }
-}
-@keyframes tolIntroProgress { to { transform: scaleX(1); } }
-#tol-cinematic-intro.tol-intro-no-art .tol-intro-title { animation: none; opacity: 1; transform: translate(-50%,-50%); }
-#tol-cinematic-intro.tol-intro-no-art .tol-intro-tiers,
-#tol-cinematic-intro.tol-intro-no-art .tol-intro-camera { display: none; }
-/* Portrait video is rendered from a dedicated mobile camera. */
-@media (max-width: 700px), (orientation: portrait) {
-  #tol-cinematic-intro .tol-intro-kicker { left: max(16px,calc(env(safe-area-inset-left,0px) + 10px)); top: max(20px,calc(env(safe-area-inset-top,0px) + 12px)); font-size: 10px; letter-spacing: .12em; }
-  #tol-cinematic-intro .tol-intro-kicker span { font-size: 9px; }
-  #tol-cinematic-intro .tol-intro-skip { right: max(12px,calc(env(safe-area-inset-right,0px) + 6px)); top: max(12px,calc(env(safe-area-inset-top,0px) + 4px)); padding: 0 12px; }
-  #tol-cinematic-intro .tol-intro-trace { display: none; }
-  #tol-cinematic-intro .tol-intro-tiers {
-    top: auto; right: auto; left: 50%; bottom: max(30px,calc(env(safe-area-inset-bottom,0px) + 20px));
-    transform: translateX(-50%); flex-direction: row; gap: 8px; width: min(90vw,370px);
-  }
-  #tol-cinematic-intro .tol-intro-step { flex: 1; width: auto; min-height: 46px; border-right: 0; border-bottom: 2px solid #ffffff37; background: linear-gradient(0deg,#0a0a0bcc,transparent); }
-  #tol-cinematic-intro .tol-intro-step b { font-size: 28px; }
-  #tol-cinematic-intro .tol-intro-step small { font-size: 7px; }
-  #tol-cinematic-intro .tol-intro-title { top: 46%; width: 94vw; }
-  #tol-cinematic-intro .tol-intro-emblem { font-size: clamp(105px,36vw,205px); }
-  #tol-cinematic-intro .tol-intro-divider { margin: 21px auto 13px; }
-  #tol-cinematic-intro .tol-intro-tagline { font-size: clamp(17px,5.15vw,30px); }
-}
-@media (max-height: 470px) and (orientation: landscape) {
-  #tol-cinematic-intro .tol-intro-emblem { font-size: 38vh; }
-  #tol-cinematic-intro .tol-intro-league { margin-top: 9px; }
-  #tol-cinematic-intro .tol-intro-divider { margin: 14px auto 10px; }
-  #tol-cinematic-intro .tol-intro-tagline { font-size: 22px; }
-  #tol-cinematic-intro .tol-intro-tiers { right: 4vw; gap: 2px; }
-  #tol-cinematic-intro .tol-intro-step { min-height: 40px; width: 55px; }
-  #tol-cinematic-intro .tol-intro-step b { font-size: 25px; }
-}
-@media (prefers-reduced-motion: reduce) {
-  #tol-cinematic-intro { transition: none !important; }
-  #tol-cinematic-intro *, #tol-cinematic-intro *::before, #tol-cinematic-intro *::after { animation: none !important; }
-}
-
-/* Engraved real geometry mode; original MP4 and mobile fallback stay intact. */
-#tol-cinematic-intro .tol-intro-mesh,#tol-cinematic-intro .tol-intro-summit{display:none}
-#tol-cinematic-intro.tol-intro-rendered{--tol-time:6.9s}
-#tol-cinematic-intro.tol-intro-rendered .tol-intro-mesh{display:block;position:absolute;inset:0;width:100%;height:100%;z-index:1}
-#tol-cinematic-intro.tol-intro-rendered .tol-intro-mountain,#tol-cinematic-intro.tol-intro-rendered .tol-intro-tiers,#tol-cinematic-intro.tol-intro-rendered .tol-intro-trace{display:none}
-#tol-cinematic-intro.tol-intro-rendered .tol-intro-ambient{background:radial-gradient(ellipse at 49% 48%,#27303b 0%,#151921 40%,#080b11 77%,#06080c)}
-#tol-cinematic-intro.tol-intro-rendered .tol-intro-summit{display:block;position:absolute;z-index:2;left:50%;top:8%;color:#f9f9fc;font-family:Arial Black,Arial,sans-serif;font-weight:1000;font-style:italic;letter-spacing:-.105em;line-height:1;transform:translate(-50%,-50%);opacity:0;pointer-events:none;text-shadow:0 0 7px #fff,0 0 25px #ffffff90,0 0 55px #ff2a45b0;filter:drop-shadow(0 8px 12px #000)}
-#tol-cinematic-intro .tol-intro-summit span{color:#ff3048;text-shadow:0 0 8px #ff4b60,0 0 32px #ff293e}
-#tol-cinematic-intro.tol-intro-rendered.tol-intro-playing .tol-intro-camera{animation:tolEngravedReveal var(--tol-time) both}
-#tol-cinematic-intro.tol-intro-rendered .tol-intro-title{top:auto;bottom:4.5%;left:50%;transform:translateX(-50%);width:100%;opacity:1;animation:none}
-#tol-cinematic-intro.tol-intro-rendered .tol-intro-title .tol-intro-emblem,#tol-cinematic-intro.tol-intro-rendered .tol-intro-title .tol-intro-league,#tol-cinematic-intro.tol-intro-rendered .tol-intro-divider{display:none}
-#tol-cinematic-intro.tol-intro-rendered .tol-intro-tagline{font-size:clamp(16px,2.9vw,33px);text-shadow:0 3px 21px #000}
-#tol-cinematic-intro.tol-intro-rendered.tol-intro-playing .tol-intro-title{animation:tolEngravedTagline var(--tol-time) both}
-@keyframes tolEngravedReveal{0%{opacity:0}10%,94%{opacity:1}100%{opacity:.82}}
-@keyframes tolEngravedTagline{0%,20%{opacity:0}36%,100%{opacity:1}}
-@media(max-width:700px),(orientation:portrait){#tol-cinematic-intro.tol-intro-rendered .tol-intro-title{bottom:max(3.5%,env(safe-area-inset-bottom,0px));top:auto;width:100%}#tol-cinematic-intro.tol-intro-rendered .tol-intro-tagline{font-size:clamp(18px,5vw,28px)}}
-#tol-cinematic-intro.tol-intro-video-rendered .tol-intro-mesh,#tol-cinematic-intro.tol-intro-video-rendered .tol-intro-summit{display:none}
-#tol-cinematic-intro.tol-intro-video-rendered .tol-intro-mountain{display:block;object-fit:contain}
+html.tol-intro-scrolllock{overflow:hidden}
+#tol-cinematic-intro{--tol-duration:6.4s;position:fixed;inset:0;margin:0;padding:0;width:100vw;width:100dvw;height:100vh;height:100dvh;max-width:none;max-height:none;overflow:hidden;box-sizing:border-box;border:0;border-radius:0;z-index:99999;background:#060911;color:#fff;font-family:Arial,Helvetica,sans-serif;text-align:left;isolation:isolate;opacity:1;transition:opacity .25s ease;box-shadow:none}
+#tol-cinematic-intro:not([open]){display:none}
+#tol-cinematic-intro::backdrop{background:#060911}
+#tol-cinematic-intro.tol-intro-leaving{opacity:0}
+#tol-cinematic-intro *{box-sizing:border-box}
+#tol-cinematic-intro .tol-intro-scene,#tol-cinematic-intro .tol-intro-vignette{position:absolute;inset:0;pointer-events:none}
+#tol-cinematic-intro .tol-intro-scene{background:radial-gradient(ellipse at 50% 45%,#182434,#060911 72%)}
+#tol-cinematic-intro .tol-intro-film,#tol-cinematic-intro .tol-intro-poster{width:100%;height:100%;inset:0;position:absolute;object-fit:contain;object-position:center;max-width:none;max-height:none;margin:0;padding:0;border:0;border-radius:0;background:transparent}
+#tol-cinematic-intro .tol-intro-film{opacity:0}
+#tol-cinematic-intro.tol-intro-playing .tol-intro-film{opacity:1}
+#tol-cinematic-intro .tol-intro-vignette{background:linear-gradient(180deg,#060911b0 0%,transparent 17%,transparent 80%,#060911af 100%)}
+#tol-cinematic-intro .tol-intro-header{position:absolute;left:max(24px,env(safe-area-inset-left));top:max(24px,env(safe-area-inset-top));font-weight:900;letter-spacing:.16em;font-size:12px;text-shadow:0 2px 10px #000;display:grid;gap:6px;pointer-events:none}
+#tol-cinematic-intro .tol-intro-header span{font-size:10px;color:#ff4256;letter-spacing:.20em}
+#tol-cinematic-intro .tol-intro-skip,#tol-cinematic-intro .tol-intro-play{position:absolute;z-index:5;color:#f6f7f9;border:1px solid #ffffff50;border-radius:4px;text-transform:none;display:flex;align-items:center;gap:8px;padding:12px 16px;min-height:44px;background:#090c13df;font:800 12px/1 Arial,sans-serif;letter-spacing:0;cursor:pointer;box-shadow:none}
+#tol-cinematic-intro .tol-intro-skip{right:max(22px,env(safe-area-inset-right));top:max(20px,env(safe-area-inset-top))}
+#tol-cinematic-intro .tol-intro-skip span{color:#ff4256;font-size:22px;line-height:.8}
+#tol-cinematic-intro .tol-intro-play{top:50%;left:50%;transform:translate(-50%,-50%);border-color:#e82f46}
+#tol-cinematic-intro .tol-intro-play[hidden]{display:none!important}
+#tol-cinematic-intro button:focus-visible{outline:2px solid #ff4256;outline-offset:3px}
+#tol-cinematic-intro .tol-intro-title{position:absolute;bottom:max(4.5%,calc(env(safe-area-inset-bottom) + 20px));left:50%;width:96%;transform:translate(-50%,7px);font-weight:900;font-style:italic;letter-spacing:.035em;text-align:center;font-size:clamp(20px,3.4vw,40px);text-shadow:0 3px 22px #000;opacity:0;transition:opacity .65s,transform .65s;pointer-events:none}
+#tol-cinematic-intro .tol-intro-title span{color:#ff3c50}
+#tol-cinematic-intro.tol-intro-playing .tol-intro-title,#tol-cinematic-intro.tol-intro-fallback .tol-intro-title{opacity:1;transform:translate(-50%,0)}
+#tol-cinematic-intro .tol-intro-progress{position:absolute;bottom:0;left:0;width:100%;height:3px;background:#f32e45;box-shadow:0 -1px 12px #ff293e;transform:scaleX(0);transform-origin:left}
+#tol-cinematic-intro.tol-intro-playing .tol-intro-progress{animation:tolMountainProgress var(--tol-duration) linear forwards}
+@keyframes tolMountainProgress{to{transform:scaleX(1)}}
+@media (orientation: portrait),(max-width:660px){#tol-cinematic-intro .tol-intro-header{left:max(14px,env(safe-area-inset-left));top:max(18px,env(safe-area-inset-top));font-size:10px;letter-spacing:.11em}#tol-cinematic-intro .tol-intro-header span{font-size:9px}#tol-cinematic-intro .tol-intro-skip{right:max(10px,env(safe-area-inset-right));top:max(10px,env(safe-area-inset-top));padding:10px 12px}#tol-cinematic-intro .tol-intro-title{font-size:clamp(19px,5.7vw,31px);bottom:max(7%,calc(env(safe-area-inset-bottom) + 22px))}}
+@media(prefers-reduced-motion:reduce){#tol-cinematic-intro *{animation:none!important;transition:none!important}}

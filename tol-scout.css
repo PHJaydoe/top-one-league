@@ -72,3 +72,27 @@
  #tol-playoffs .po-scout-open{grid-template-columns:15px 25px minmax(0,1fr) auto;gap:4px}#tol-playoffs .po-advance-button{flex-basis:42px;min-width:42px}
 }
 @media(prefers-reduced-motion:reduce){.sc-dialog[open]{animation:none}}
+
+/* Cinematic clips: identical encoded frames on desktop and mobile, no real-time 3D requirement. */
+.sc-hero{min-height:304px;padding:30px 4%;background:linear-gradient(100deg,#13161e 37%,#10131a 74%)}
+.sc-team-head{width:43%;max-width:43%;z-index:2}
+.sc-visual{position:absolute;right:0;top:0;bottom:0;width:59%;overflow:hidden;background:#10131a;display:grid;place-items:center}
+.sc-visual::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,#13161e 0%,transparent 13%,transparent 88%,#10131a 100%);pointer-events:none;z-index:1}
+.sc-clip,.sc-visual .sc-canvas{display:block;width:100%;height:100%;object-fit:contain;position:absolute;inset:0;margin:0;padding:0;max-width:none;max-height:none;border:0;border-radius:0;background:#10131a}
+.sc-visual [hidden]{display:none!important}
+.sc-visual .sc-hero-label{right:14px;bottom:12px;top:auto;z-index:3;background:#090c13b3;border-left:2px solid var(--sc-accent);padding:5px 8px;text-align:right}
+.sc-visual .sc-play{position:absolute;z-index:4;left:50%;top:50%;transform:translate(-50%,-50%);white-space:nowrap;background:#11141ee8;color:#fff;border:1px solid var(--sc-accent);border-radius:3px;padding:12px 14px;font:900 12px system-ui;box-shadow:0 2px 20px #000a;cursor:pointer}
+.sc-alert{border:1px solid #876329;border-left:4px solid #f7be5b;background:#3a2c1ea0;color:#f4dfb4;display:flex;align-items:flex-start;flex-direction:column;gap:8px;padding:13px 15px;margin:0 0 16px;font-size:13px}
+.sc-alert .sc-retry{background:#503d26;color:#fff0c8;padding:8px 12px;border:1px solid #dbab5a;border-radius:3px;font:800 12px system-ui;cursor:pointer}
+@media(max-width:680px){
+ .sc-dialog{width:calc(100vw - 8px);max-height:calc(100vh - 8px);max-height:calc(100dvh - 8px)}
+ .sc-hero{min-height:0;padding:0;display:flex;flex-direction:column;align-items:stretch}
+ .sc-visual{width:100%;height:auto;aspect-ratio:16/10;position:relative;inset:auto;flex:none}
+ .sc-visual::after{background:linear-gradient(0deg,#10131a 0%,transparent 12%)}
+ .sc-team-head{width:100%;max-width:100%;min-width:0;padding:14px 15px 15px;gap:12px;align-items:center}
+ .sc-team-head h2{font-size:clamp(24px,6.2vw,32px);line-height:1}
+ .sc-team-head img{width:61px;flex:none}
+ .sc-team-head .sc-seed{font-size:10px}
+ .sc-visual .sc-hero-label{top:auto;bottom:8px;right:9px;font-size:9px}
+ .sc-visual .sc-clip{width:100%;height:100%;object-fit:contain}
+}
