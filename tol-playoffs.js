@@ -17,6 +17,19 @@ const TOLPlayoffs = (() => {
       .map((t,i)=>({...t,seed:i+1}));
   }
   const standings = data => ['East','West'].map(c=>({conference:c,rows:rankConference(c,data)}));
+  // Commissioner activity override — playoff picture only, never changes official standings.
+  function activitySwap(confs) {
+    return confs.map(c=>{
+      const rows=c.rows.map(t=>({...t})), ri=rows.findIndex(t=>t.slug==='reno-venom'), ci=rows.findIndex(t=>t.slug==='cali-thieves');
+      if(ri<0||ci<0)return {...c,rows};
+      const reno=rows[ri],cali=rows[ci];
+      if(ri<6&&ci>=6){rows[ri]=cali;rows[ci]=reno;}
+      else if(ri<6&&ci<6){rows.splice(ci,1);const r=rows.indexOf(reno);rows.splice(r,1,cali);rows.splice(Math.max(6,ci),0,reno);}
+      else if(ci>=6){rows.splice(ci,1);rows.splice(5,0,cali);const r=rows.indexOf(reno);if(r<6){rows.splice(r,1);rows.splice(6,0,reno);}}
+      return {...c,rows:rows.map((t,i)=>({...t,seed:i+1,...(t.slug==='cali-thieves'?{activitySwap:true}:{}),...(t.slug==='reno-venom'?{activityOut:true}:{})}))};
+    });
+  }
+  const activityBadge=t=>t.activitySwap?'<small class="po-activity-badge">Activity swap</small>':'';
   function receive(data, success) {
     const ready=success && ['East','West'].every(c=>rankConference(c,data).length===8) &&
       data.standings.length>0;
@@ -29,7 +42,7 @@ const TOLPlayoffs = (() => {
     return t ? '<img class="po-logo" src="assets/'+escape(t.slug)+'.webp" alt="" loading="lazy">' : '<span aria-hidden="true" class="po-logo po-logo-empty">?</span>';
   }
   function seedRow(t) {
-    return '<a class="po-seed-row'+(t.seed<=2?' po-bye-seed':t.seed>6?' po-out-seed':'')+'" href="#team/'+escape(t.slug)+'"><b class="po-seed">'+t.seed+'</b>'+logo(t)+'<span class="po-seed-name">'+escape(t.name)+'</span><span class="po-seed-record">'+fmtRecord(t)+'</span><span class="po-seed-status">'+(t.seed<=2?'BYE':t.seed<=6?'IN':'OUT')+'</span></a>';
+    return '<button type="button" class="po-seed-row'+(t.seed<=2?' po-bye-seed':t.seed>6?' po-out-seed':'')+'" data-po-scout="'+escape(t.id)+'" title="Open team scouting report"><b class="po-seed">'+t.seed+'</b>'+logo(t)+'<span class="po-seed-name">'+escape(t.name)+activityBadge(t)+'</span><span class="po-seed-record">'+fmtRecord(t)+'</span><span class="po-seed-status">'+(t.seed<=2?'BYE':t.seed<=6?'IN':'OUT')+'</span></button>';
   }
   function createModel(confs) {
     const signature=confs.map(c=>c.rows.slice(0,6).map(t=>t.id).join(',')).join('|');
@@ -56,8 +69,8 @@ const TOLPlayoffs = (() => {
   function slot(m,t,placeholder) {
     if(!t)return '<div class="po-slot po-placeholder"><span class="po-seed">—</span>'+logo(null)+'<span class="po-slot-name">'+escape(placeholder)+'</span><span class="po-slot-record">TBD</span></div>';
     const chosen=m.winner?.id===t.id, enabled=!!(m.a&&m.b);
-    const inner='<span class="po-seed">'+t.seed+'</span>'+logo(t)+'<span class="po-slot-name">'+escape(t.name)+(chosen?'<small>ADVANCES</small>':'')+'</span><span class="po-slot-record">'+fmtRecord(t)+'</span>';
-    return enabled?'<button type="button" class="po-slot po-pick'+(chosen?' po-chosen':'')+'" data-po-match="'+escape(m.id)+'" data-po-team="'+escape(t.id)+'" aria-pressed="'+chosen+'" aria-label="Pick '+escape(t.name)+' to win '+escape(m.label)+'">'+inner+'</button>':'<div class="po-slot">'+inner+'</div>';
+    const inner='<span class="po-seed">'+t.seed+'</span>'+logo(t)+'<span class="po-slot-name">'+escape(t.name)+activityBadge(t)+(chosen?'<small>ADVANCES</small>':'')+'</span><span class="po-slot-record">'+fmtRecord(t)+'</span>';
+    return '<div class="po-slot po-scout-slot'+(chosen?' po-chosen':'')+'"><button type="button" class="po-scout-open" data-po-scout="'+escape(t.id)+'" aria-label="Scout '+escape(t.name)+'">'+inner+'</button>'+(enabled?'<button type="button" class="po-advance-button po-pick" data-po-match="'+escape(m.id)+'" data-po-team="'+escape(t.id)+'" aria-pressed="'+chosen+'" aria-label="Advance '+escape(t.name)+'" title="Advance '+escape(t.name)+'">'+(chosen?'✓':'›')+'</button>':'')+'</div>';
   }
   function match(m,extra='') {
     return '<article class="po-match '+extra+(m.winner?' po-match-decided':m.a&&m.b?' po-match-open':' po-match-waiting')+'" data-po-card="'+escape(m.id)+'" aria-label="'+escape(m.label)+'"><div class="po-match-label"><span>'+escape(m.label)+'</span><span class="po-match-state">'+(m.winner?'ADVANCED':m.a&&m.b?'PICK WINNER':'TBD')+'</span></div>'+slot(m,m.a,m.emptyA)+slot(m,m.b,m.emptyB)+'</article>';
@@ -76,14 +89,16 @@ const TOLPlayoffs = (() => {
     const pickCount=m.matches.filter(x=>x.winner).length,havePick=pickCount>0;
     const updated=ui.updated?.toLocaleString('en-US',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit',timeZone:'America/New_York'})+' ET';
     return '<div class="po-hero"><div><span class="po-kicker">'+(preview?'STANDINGS SNAPSHOT':'PROJECTED PLAYOFF FIELD')+'</span><h3>12 teams. <em>One crown.</em></h3><p>Top six from each conference. Seeds 1 &amp; 2 earn a first-round bye.</p></div><div class="po-hero-numbers"><div><strong>6</strong><span>EAST</span></div><div><strong>6</strong><span>WEST</span></div></div></div>'+
-      '<div class="po-toolbar"><div><span class="po-status '+(ui.stale?'po-stale':'')+'">'+(preview?'December 30 standings snapshot':ui.stale?'Last successful refresh · '+updated:'Live standings · '+updated)+'</span><p>Mock bracket: select a team in any complete matchup to advance it. Picks are not official results.</p></div><div class="po-controls"><div class="po-progress"><div><span>BRACKET PICKS</span><strong>'+pickCount+'/'+m.matches.length+'</strong></div><div class="po-progress-track" role="progressbar" aria-label="Mock bracket picks" aria-valuemin="0" aria-valuemax="'+m.matches.length+'" aria-valuenow="'+pickCount+'"><span style="--progress:'+Math.round(pickCount/m.matches.length*100)+'%"></span></div></div><div class="po-control-buttons"><button type="button" id="po-favorite">Fill higher seeds</button><button type="button" id="po-reset" '+(havePick?'':'disabled')+'>Reset picks</button></div></div></div>'+
+      '<div class="po-toolbar"><div><span class="po-status '+(ui.stale?'po-stale':'')+'">'+(preview?'December 30 standings snapshot':ui.stale?'Last successful refresh · '+updated:'Live standings · '+updated)+'</span><p>Tap any team for its scouting report. Use the arrow to advance a team in the mock bracket. Picks are not official results.</p></div><div class="po-controls"><div class="po-progress"><div><span>BRACKET PICKS</span><strong>'+pickCount+'/'+m.matches.length+'</strong></div><div class="po-progress-track" role="progressbar" aria-label="Mock bracket picks" aria-valuemin="0" aria-valuemax="'+m.matches.length+'" aria-valuenow="'+pickCount+'"><span style="--progress:'+Math.round(pickCount/m.matches.length*100)+'%"></span></div></div><div class="po-control-buttons"><button type="button" id="po-favorite">Fill higher seeds</button><button type="button" id="po-reset" '+(havePick?'':'disabled')+'>Reset picks</button></div></div></div>'+
       m.conferences.map(conference).join('')+
-      '<section class="po-championship"><div><span class="po-kicker">EAST VS WEST</span><h3>Championship</h3><p>Conference champions meet for the Top One title.</p></div>'+match(m.final,'po-championship-match')+'<div class="po-champion '+(m.final.winner?'po-champion-selected':'')+'" aria-live="polite"><span class="po-kicker">Mock champion</span>'+ (m.final.winner?'<div class="po-champion-logo">'+logo(m.final.winner)+'</div><strong>'+escape(m.final.winner.name)+'</strong>':'<div class="po-crown" aria-hidden="true">♛</div><strong>To be decided</strong>')+'</div></section>'+
-      '<p class="po-rule">Projected seeding: win percentage, total wins, teams with games played, point differential, then team name. Tiebreaks and byes are provisional until the commissioner confirms the format. Seeds 7–8 are currently outside the field.</p>';
+      '<section class="po-championship"><div><span class="po-kicker">EAST VS WEST</span><h3>Championship</h3><p>Conference champions meet for the Top One title.</p></div>'+match(m.final,'po-championship-match')+'<div class="po-champion '+(m.final.winner?'po-champion-selected':'')+'" aria-live="polite"><span class="po-kicker">Mock champion</span>'+ (m.final.winner?'<button type="button" class="po-champion-scout" data-po-scout="'+escape(m.final.winner.id)+'"><div class="po-champion-logo">'+logo(m.final.winner)+'</div><strong>'+escape(m.final.winner.name)+'</strong></button>':'<div class="po-crown" aria-hidden="true">♛</div><strong>To be decided</strong>')+'</div></section>'+
+      '<p class="po-rule">Commissioner activity swap: Cali Thieves replaces Reno Venom in the playoff field. Official records remain unchanged. Projected seeding: win percentage, total wins, teams with games played, point differential, then team name. Tiebreaks and byes are provisional until the commissioner confirms the format. Seeds 7–8 are currently outside the field.</p>';
   }
   function bind(el,confs,options={}) {
     // Preserve local simulation across automatic refreshes; no database writes.
     el.onclick=e=>{
+      const scout=e.target.closest('[data-po-scout]');
+      if(scout){const team=confs.flatMap(c=>c.rows.map(t=>({...t,conference:c.conference}))).find(t=>String(t.id)===scout.dataset.poScout);if(team)options.onScout?.(team,scout);return;}
       const btn=e.target.closest('button[data-po-match]');
       if(btn){
         const matchId=btn.dataset.poMatch,teamId=btn.dataset.poTeam;
@@ -122,5 +137,5 @@ const TOLPlayoffs = (() => {
       }
     };
   }
-  return {ui,rankConference,standings,receive,render,bind,createModel};
+  return {ui,rankConference,standings,activitySwap,receive,render,bind,createModel};
 })();

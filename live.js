@@ -24,7 +24,7 @@ function bindStats(){const draw=()=>{document.querySelector('#stat-results').inn
 
 function renderPlayoffsView(){
  const el=document.querySelector('#tol-playoffs');if(!el)return;
- const confs=TOLPlayoffs.ui.snapshot||[];
+ const confs=TOLPlayoffs.activitySwap(TOLPlayoffs.ui.snapshot||[]);
  const viewSignature=JSON.stringify([confs,TOLPlayoffs.ui.available,TOLPlayoffs.ui.stale]);
  if(el.dataset.viewSignature===viewSignature&&el.querySelector('.po-status')){
    const badge=el.querySelector('.po-status'), updated=TOLPlayoffs.ui.updated?.toLocaleString('en-US',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit',timeZone:'America/New_York'})+' ET';
@@ -34,7 +34,7 @@ function renderPlayoffsView(){
  el.dataset.viewSignature=viewSignature;
  const focused=document.activeElement;
  const matchId=focused?.dataset?.poMatch,teamId=focused?.dataset?.poTeam;
- el.innerHTML=TOLPlayoffs.render(confs);TOLPlayoffs.bind(el,confs);
+ el.innerHTML=TOLPlayoffs.render(confs);TOLPlayoffs.bind(el,confs,{onScout:(t,trigger)=>TOLTeamScout.open(t,live,{trigger})});
  if(matchId&&teamId)Array.from(el.querySelectorAll('[data-po-match]')).find(x=>x.dataset.poMatch===matchId&&x.dataset.poTeam===teamId)?.focus({preventScroll:true});
 }
 function conferenceStandings(){

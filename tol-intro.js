@@ -1,7 +1,7 @@
 /* Top One League · Season 02 cinematic entry. No dependencies or data changes. */
 (() => {
   "use strict";
-  const key = "tol-intro-season-02-3d-v2";
+  const key = "tol-intro-season-02-engraved-v3";
   const reduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   if (reduced) return;
   try {
@@ -15,6 +15,8 @@
   dialog.innerHTML = `
     <div class="tol-intro-ambient" aria-hidden="true"></div>
     <div class="tol-intro-camera" aria-hidden="true">
+      <canvas class="tol-intro-mesh" aria-hidden="true"></canvas>
+      <div class="tol-intro-summit" aria-hidden="true">TO<span>L</span></div>
       <video class="tol-intro-mountain" muted playsinline preload="auto" disablepictureinpicture aria-hidden="true"></video>
     </div>
     <div class="tol-intro-shade" aria-hidden="true"></div>
@@ -43,6 +45,7 @@
   let removeTimer;
   let loadTimer;
   let started = false;
+  let mountainCleanup = null;
   const video = dialog.querySelector(".tol-intro-mountain");
   const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
   const finish = (immediate = false) => {
@@ -55,6 +58,7 @@
     else if (motion.removeListener) motion.removeListener(onMotion);
     const remove = () => {
       clearTimeout(removeTimer);
+      mountainCleanup?.();
       video.pause();
       video.removeAttribute("src");
       video.load();
@@ -97,23 +101,33 @@
     started = true;
     clearTimeout(loadTimer);
     requestAnimationFrame(() => { if (!closed) dialog.classList.add("tol-intro-playing"); });
-    timer = setTimeout(() => finish(), 4950);
+    timer = setTimeout(() => finish(), dialog.classList.contains("tol-intro-rendered") ? 6900 : 4950);
   };
   const fallback = () => {
     if (closed) return;
     clearTimeout(loadTimer);
     clearTimeout(timer);
     started = true;
+    dialog.classList.remove("tol-intro-rendered","tol-intro-video-rendered");
     dialog.classList.add("tol-intro-no-art");
     video.pause();
     // Do not block the real website if video playback is unavailable.
     timer = setTimeout(() => finish(), 1400);
   };
+  if (!portrait && typeof TOLMountain !== "undefined") {
+    mountainCleanup=TOLMountain.mount(dialog.querySelector(".tol-intro-mesh"),dialog.querySelector(".tol-intro-summit"),() => {
+      if(!closed) finish(true);
+    });
+    if (mountainCleanup) {
+      dialog.classList.add("tol-intro-rendered");start();return;
+    }
+  }
   video.addEventListener("playing", start, { once: true });
   video.addEventListener("ended", () => { if (started) finish(); }, { once: true });
   video.addEventListener("error", fallback, { once: true });
   loadTimer = setTimeout(fallback, 2500);
-  video.src = portrait ? "assets/tol-mountain-mobile.mp4" : "assets/tol-mountain-desktop.mp4";
+  dialog.classList.add("tol-intro-rendered","tol-intro-video-rendered");
+  video.src = portrait ? "assets/tol-engraved-mobile.mp4" : "assets/tol-engraved-desktop.mp4";
   video.load();
   const playback = video.play();
   if (playback && typeof playback.catch === "function") playback.catch(fallback);
